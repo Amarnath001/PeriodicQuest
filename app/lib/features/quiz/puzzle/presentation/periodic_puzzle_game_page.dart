@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 
+import 'package:app/core/audio/element_audio_service.dart';
 import 'package:app/core/router/app_navigation.dart';
 import 'package:app/features/quiz/models/quiz_language.dart';
 import 'package:app/features/quiz/presentation/widgets/quiz_language_toggle.dart';
@@ -44,11 +45,13 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
   late QuizLanguage _language;
   late PeriodicPuzzleBoardProgress _boardProgress;
   late Duration _elapsedTime;
+  final ElementAudioService _audioService = ElementAudioService.instance;
   String? _selectedTileId;
   String? _completedTileId;
   String? _incorrectOptionId;
   String? _hintTileId;
   bool? _lastAnswerWasCorrect;
+  String? _lastNarratedClueKey;
 
   PeriodicPuzzleProgressRepository get _progressRepository =>
       widget.progressRepository ?? PeriodicPuzzleProgressRepository.instance;
@@ -96,10 +99,17 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
         _elapsedTime = _progressRepository.elapsedTime;
       });
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _speakSelectedTileClue();
+    });
   }
 
   @override
   void dispose() {
+    _audioService.stop();
     _ticker?.cancel();
     super.dispose();
   }
@@ -144,8 +154,10 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
                                     contentWidth: layout.contentWidth,
                                     foreground: const Color(0xFF3D6B80),
                                     label: _strings.backToQuizMenuLabel,
-                                    onTap: () =>
-                                        Navigator.pop(context, _language),
+                                    onTap: () {
+                                      _audioService.stop();
+                                      Navigator.pop(context, _language);
+                                    },
                                   ),
                                   const SizedBox(height: 12),
                                   Align(
@@ -156,6 +168,7 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
                                         setState(() {
                                           _language = value;
                                         });
+                                        _speakSelectedTileClue(force: true);
                                       },
                                     ),
                                   ),
@@ -170,8 +183,10 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
                                   contentWidth: layout.contentWidth,
                                   foreground: const Color(0xFF3D6B80),
                                   label: _strings.backToQuizMenuLabel,
-                                  onTap: () =>
-                                      Navigator.pop(context, _language),
+                                  onTap: () {
+                                    _audioService.stop();
+                                    Navigator.pop(context, _language);
+                                  },
                                 ),
                                 const Spacer(),
                                 QuizLanguageToggle(
@@ -180,6 +195,7 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
                                     setState(() {
                                       _language = value;
                                     });
+                                    _speakSelectedTileClue(force: true);
                                   },
                                 ),
                               ],
@@ -209,6 +225,7 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
                                   setState(() {
                                     _selectedTileId = tile.id;
                                   });
+                                  _speakSelectedTileClue(force: true);
                                 },
                                 localizedNameForTile: (tile) =>
                                     widget.generator.localizedElementName(
@@ -342,6 +359,34 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
                 runSpacing: 10,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _audioService.isPlaying,
+                    builder: (context, isPlaying, _) {
+                      return FilledButton.tonalIcon(
+                        onPressed: () {
+                          if (isPlaying) {
+                            _audioService.stop();
+                            return;
+                          }
+                          _speakSelectedTileClue(force: true);
+                        },
+                        icon: Icon(
+                          isPlaying
+                              ? Icons.stop_circle_outlined
+                              : Icons.volume_up,
+                        ),
+                        label: Text(
+                          isPlaying
+                              ? (_language == QuizLanguage.spanish
+                                    ? 'Detener audio'
+                                    : 'Stop audio')
+                              : (_language == QuizLanguage.spanish
+                                    ? 'Repetir pista'
+                                    : 'Replay clue'),
+                        ),
+                      );
+                    },
+                  ),
                   FilledButton.tonalIcon(
                     onPressed: _boardProgress.hintsRemaining > 0
                         ? _useHint
@@ -573,9 +618,15 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
         _selectedTileId = tile.id;
       }
     });
+    if (tile.id == selectedOptionId && next.isComplete) {
+      _audioService.stop();
+    } else {
+      _speakSelectedTileClue();
+    }
   }
 
   void _openResult() {
+    _audioService.stop();
     Navigator.pushReplacement(
       context,
       slideRoute(
@@ -588,6 +639,30 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
         ),
       ),
     );
+  }
+
+  Future<void> _speakSelectedTileClue({bool force = false}) async {
+    if (_isComplete) {
+      return;
+    }
+    final tile = _selectedTile ?? _firstOpenTile;
+    final clueText = tile?.clue?.textFor(_language);
+    if (tile == null || clueText == null || clueText.isEmpty) {
+      return;
+    }
+    final key = '${tile.id}-${_language.name}';
+    if (!force && _lastNarratedClueKey == key) {
+      return;
+    }
+    _lastNarratedClueKey = key;
+    await _audioService.speakText(
+      text: clueText,
+      languageCode: _languageCodeFor(_language),
+    );
+  }
+
+  String _languageCodeFor(QuizLanguage language) {
+    return language == QuizLanguage.spanish ? 'es-ES' : 'en-US';
   }
 }
 

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:app/core/audio/element_audio_service.dart';
 import 'package:app/core/router/app_navigation.dart';
 import 'package:app/features/quiz/data/quiz_leaderboard_repository.dart';
 import 'package:app/features/quiz/data/quiz_question_generator.dart';
@@ -40,12 +41,14 @@ class QuizGamePage extends StatefulWidget {
 class _QuizGamePageState extends State<QuizGamePage> {
   late final List<QuizQuestion> _questions;
   late final QuizHintTracker _hintTracker;
+  final ElementAudioService _audioService = ElementAudioService.instance;
 
   final Map<String, String> _submittedAnswerIds = <String, String>{};
   int _currentIndex = 0;
   String? _selectedOptionId;
   bool _feedbackVisible = false;
   late QuizLanguage _language;
+  String? _lastNarratedQuestionKey;
 
   QuizQuestion get _currentQuestion => _questions[_currentIndex];
 
@@ -84,6 +87,18 @@ class _QuizGamePageState extends State<QuizGamePage> {
       random: widget.randomSeed == null ? null : math.Random(widget.randomSeed),
     );
     _hintTracker = QuizHintTracker.forMode(widget.mode);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _speakCurrentQuestion();
+    });
+  }
+
+  @override
+  void dispose() {
+    _audioService.stop();
+    super.dispose();
   }
 
   @override
@@ -243,7 +258,10 @@ class _QuizGamePageState extends State<QuizGamePage> {
                 contentWidth: layout.contentWidth,
                 foreground: const Color(0xFF3D6B80),
                 label: _strings.backToQuizMenuLabel,
-                onTap: () => Navigator.pop(context, _language),
+                onTap: () {
+                  _audioService.stop();
+                  Navigator.pop(context, _language);
+                },
               ),
               const SizedBox(height: 12),
               Align(
@@ -254,6 +272,7 @@ class _QuizGamePageState extends State<QuizGamePage> {
                     setState(() {
                       _language = value;
                     });
+                    _speakCurrentQuestion();
                   },
                 ),
               ),
@@ -268,7 +287,10 @@ class _QuizGamePageState extends State<QuizGamePage> {
               contentWidth: layout.contentWidth,
               foreground: const Color(0xFF3D6B80),
               label: _strings.backToQuizMenuLabel,
-              onTap: () => Navigator.pop(context, _language),
+              onTap: () {
+                _audioService.stop();
+                Navigator.pop(context, _language);
+              },
             ),
             const Spacer(),
             QuizLanguageToggle(
@@ -277,6 +299,7 @@ class _QuizGamePageState extends State<QuizGamePage> {
                 setState(() {
                   _language = value;
                 });
+                _speakCurrentQuestion();
               },
             ),
           ],
@@ -472,6 +495,34 @@ class _QuizGamePageState extends State<QuizGamePage> {
                 runSpacing: 10,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _audioService.isPlaying,
+                    builder: (context, isPlaying, _) {
+                      return FilledButton.tonalIcon(
+                        onPressed: () {
+                          if (isPlaying) {
+                            _audioService.stop();
+                            return;
+                          }
+                          _speakCurrentQuestion(force: true);
+                        },
+                        icon: Icon(
+                          isPlaying
+                              ? Icons.stop_circle_outlined
+                              : Icons.volume_up,
+                        ),
+                        label: Text(
+                          isPlaying
+                              ? (_language == QuizLanguage.spanish
+                                    ? 'Detener audio'
+                                    : 'Stop audio')
+                              : (_language == QuizLanguage.spanish
+                                    ? 'Repetir pregunta'
+                                    : 'Replay question'),
+                        ),
+                      );
+                    },
+                  ),
                   FilledButton.tonalIcon(
                     onPressed: _hintTracker.canUseHint(_currentQuestion.id)
                         ? _showHint
@@ -738,6 +789,7 @@ class _QuizGamePageState extends State<QuizGamePage> {
           ),
         ),
       );
+      _audioService.stop();
       return;
     }
 
@@ -746,6 +798,23 @@ class _QuizGamePageState extends State<QuizGamePage> {
       _selectedOptionId = null;
       _feedbackVisible = false;
     });
+    _speakCurrentQuestion();
+  }
+
+  Future<void> _speakCurrentQuestion({bool force = false}) async {
+    final key = '${_currentQuestion.id}-${_language.name}';
+    if (!force && _lastNarratedQuestionKey == key) {
+      return;
+    }
+    _lastNarratedQuestionKey = key;
+    await _audioService.speakText(
+      text: _currentQuestion.promptFor(_language),
+      languageCode: _languageCodeFor(_language),
+    );
+  }
+
+  String _languageCodeFor(QuizLanguage language) {
+    return language == QuizLanguage.spanish ? 'es-ES' : 'en-US';
   }
 }
 

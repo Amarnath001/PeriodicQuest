@@ -43,7 +43,8 @@ class QuizOptionButton extends StatelessWidget {
         final compact =
             density == QuizOptionButtonDensity.compact ||
             constraints.maxWidth < 250;
-        final radius = compact ? 22.0 : 28.0;
+        final tight = density == QuizOptionButtonDensity.compact;
+        final radius = tight ? 18.0 : (compact ? 22.0 : 28.0);
 
         return _AnimatedShake(
           active: isIncorrect,
@@ -59,7 +60,7 @@ class QuizOptionButton extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 240),
                 curve: Curves.easeOutCubic,
-                padding: EdgeInsets.all(compact ? 14 : 18),
+                padding: EdgeInsets.all(tight ? 10 : (compact ? 14 : 18)),
                 decoration: BoxDecoration(
                   gradient: _gradientForState(style),
                   borderRadius: BorderRadius.circular(radius),
@@ -74,6 +75,7 @@ class QuizOptionButton extends StatelessWidget {
                   style: style,
                   statusColor: _accentColorForState(style),
                   compact: compact,
+                  tight: tight,
                 ),
               ),
             ),
@@ -183,6 +185,7 @@ class QuizOptionButton extends StatelessWidget {
     required QuizElementCardStyle style,
     required Color statusColor,
     required bool compact,
+    required bool tight,
   }) {
     if (questionType == QuizQuestionType.symbol) {
       return Column(
@@ -196,19 +199,25 @@ class QuizOptionButton extends StatelessWidget {
                 compact: compact,
               ),
               const Spacer(),
-              Icon(_statusIcon, color: _statusColor, size: compact ? 20 : 24),
+              Icon(
+                _statusIcon,
+                color: _statusColor,
+                size: tight ? 18 : (compact ? 20 : 24),
+              ),
             ],
           ),
-          SizedBox(height: compact ? 8 : 18),
+          SizedBox(height: tight ? 6 : (compact ? 8 : 18)),
           Padding(
-            padding: EdgeInsets.symmetric(vertical: compact ? 4 : 12),
+            padding: EdgeInsets.symmetric(
+              vertical: tight ? 2 : (compact ? 4 : 12),
+            ),
             child: Center(
               child: Text(
                 label,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: statusColor,
-                  fontSize: compact ? 24 : 40,
+                  fontSize: tight ? 20 : (compact ? 24 : 40),
                   fontWeight: FontWeight.w900,
                   letterSpacing: 1.2,
                 ),
@@ -219,8 +228,8 @@ class QuizOptionButton extends StatelessWidget {
             alignment: Alignment.center,
             child: Container(
               padding: EdgeInsets.symmetric(
-                horizontal: compact ? 8 : 12,
-                vertical: compact ? 4 : 6,
+                horizontal: tight ? 6 : (compact ? 8 : 12),
+                vertical: tight ? 3 : (compact ? 4 : 6),
               ),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.7),
@@ -231,7 +240,7 @@ class QuizOptionButton extends StatelessWidget {
                 style: TextStyle(
                   color: statusColor,
                   fontWeight: FontWeight.w800,
-                  fontSize: compact ? 11 : null,
+                  fontSize: tight ? 10 : (compact ? 11 : null),
                 ),
               ),
             ),
@@ -266,43 +275,49 @@ class QuizOptionButton extends StatelessWidget {
               ),
             if (showAtomicNumber && option.atomicNumber != null)
               const SizedBox(width: 8),
-            Icon(_statusIcon, color: _statusColor, size: compact ? 20 : 24),
+            Icon(
+              _statusIcon,
+              color: _statusColor,
+              size: tight ? 18 : (compact ? 20 : 24),
+            ),
           ],
         ),
-        SizedBox(height: compact ? 10 : 16),
+        SizedBox(height: tight ? 8 : (compact ? 10 : 16)),
         if (showSymbol && option.elementSymbol != null)
           Container(
-            width: compact ? 48 : 68,
-            height: compact ? 48 : 68,
+            width: tight ? 38 : (compact ? 48 : 68),
+            height: tight ? 38 : (compact ? 48 : 68),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.78),
-              borderRadius: BorderRadius.circular(compact ? 14 : 20),
+              borderRadius: BorderRadius.circular(
+                tight ? 12 : (compact ? 14 : 20),
+              ),
               border: Border.all(color: statusColor.withValues(alpha: 0.16)),
             ),
             child: Text(
               option.elementSymbol!,
               style: TextStyle(
                 color: statusColor,
-                fontSize: compact ? 20 : 28,
+                fontSize: tight ? 16 : (compact ? 20 : 28),
                 fontWeight: FontWeight.w900,
               ),
             ),
           ),
         if (showSymbol && option.elementSymbol != null)
-          SizedBox(height: compact ? 8 : 14),
+          SizedBox(height: tight ? 6 : (compact ? 8 : 14)),
         Text(
           label,
           style: TextStyle(
             color: statusColor,
-            fontSize: compact ? 16 : 22,
+            fontSize: tight ? 13 : (compact ? 16 : 22),
             fontWeight: FontWeight.w900,
           ),
         ),
-        SizedBox(height: compact ? 8 : 12),
+        SizedBox(height: tight ? 6 : (compact ? 8 : 12)),
         Wrap(
-          spacing: compact ? 6 : 8,
-          runSpacing: compact ? 6 : 8,
+          spacing: tight ? 4 : (compact ? 6 : 8),
+          runSpacing: tight ? 4 : (compact ? 6 : 8),
           children: [
             if (showCategory && option.localizedCategory(language) != null)
               _MetadataChip(
@@ -311,14 +326,14 @@ class QuizOptionButton extends StatelessWidget {
                 backgroundColor: style.badgeColor,
                 compact: compact,
               ),
-            if (showSymbol && option.elementSymbol != null)
+            if (!tight && showSymbol && option.elementSymbol != null)
               _MetadataChip(
                 text: option.elementSymbol!,
                 foregroundColor: style.foregroundColor,
                 backgroundColor: style.badgeColor,
                 compact: compact,
               ),
-            if (showAtomicNumber && option.atomicNumber != null)
+            if (!tight && showAtomicNumber && option.atomicNumber != null)
               _MetadataChip(
                 text:
                     '${language == QuizLanguage.spanish ? 'Atómico' : 'Atomic'} ${option.atomicNumber}',
