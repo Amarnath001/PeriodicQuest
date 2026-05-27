@@ -43,7 +43,9 @@ class QuizOptionButton extends StatelessWidget {
         final compact =
             density == QuizOptionButtonDensity.compact ||
             constraints.maxWidth < 250;
-        final tight = density == QuizOptionButtonDensity.compact;
+        final tight =
+            density == QuizOptionButtonDensity.compact &&
+            (constraints.maxWidth <= 420 || constraints.maxHeight < 190);
         final radius = tight ? 18.0 : (compact ? 22.0 : 28.0);
 
         return _AnimatedShake(
@@ -308,6 +310,8 @@ class QuizOptionButton extends StatelessWidget {
           SizedBox(height: tight ? 6 : (compact ? 8 : 14)),
         Text(
           label,
+          maxLines: tight ? 1 : 2,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: statusColor,
             fontSize: tight ? 13 : (compact ? 16 : 22),
