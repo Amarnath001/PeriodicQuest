@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:app/core/router/app_navigation.dart';
 import 'package:app/features/quiz/models/quiz_language.dart';
 import 'package:app/features/quiz/presentation/widgets/quiz_language_toggle.dart';
+import 'package:app/features/quiz/presentation/widgets/quiz_responsive_layout.dart';
 import 'package:app/features/quiz/puzzle/data/periodic_puzzle_best_times_repository.dart';
 import 'package:app/features/quiz/puzzle/data/periodic_puzzle_generator.dart';
 import 'package:app/features/quiz/puzzle/data/periodic_puzzle_progress_repository.dart';
@@ -111,75 +112,126 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
         height: double.infinity,
         decoration: const BoxDecoration(gradient: AppGradients.skyBlue),
         child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 980),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final layout = QuizResponsiveLayout.resolve(
+                context,
+                constraints,
+                maxContentWidth: 980,
+              );
+
+              return Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: layout.contentWidth,
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      layout.horizontalPadding,
+                      layout.topPadding,
+                      layout.horizontalPadding,
+                      layout.bottomPadding,
+                    ),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        PillBackButton(
-                          contentWidth: 980,
-                          foreground: const Color(0xFF3D6B80),
-                          label: _strings.backToQuizMenuLabel,
-                          onTap: () => Navigator.pop(context, _language),
-                        ),
-                        const Spacer(),
-                        QuizLanguageToggle(
-                          selectedLanguage: _language,
-                          onChanged: (value) {
-                            setState(() {
-                              _language = value;
-                            });
+                        LayoutBuilder(
+                          builder: (context, _) {
+                            if (layout.stackTopBar) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  PillBackButton(
+                                    contentWidth: layout.contentWidth,
+                                    foreground: const Color(0xFF3D6B80),
+                                    label: _strings.backToQuizMenuLabel,
+                                    onTap: () =>
+                                        Navigator.pop(context, _language),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: QuizLanguageToggle(
+                                      selectedLanguage: _language,
+                                      onChanged: (value) {
+                                        setState(() {
+                                          _language = value;
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }
+
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                PillBackButton(
+                                  contentWidth: layout.contentWidth,
+                                  foreground: const Color(0xFF3D6B80),
+                                  label: _strings.backToQuizMenuLabel,
+                                  onTap: () =>
+                                      Navigator.pop(context, _language),
+                                ),
+                                const Spacer(),
+                                QuizLanguageToggle(
+                                  selectedLanguage: _language,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _language = value;
+                                    });
+                                  },
+                                ),
+                              ],
+                            );
                           },
+                        ),
+                        const SizedBox(height: 12),
+                        _buildHeader(),
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(28),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              PeriodicPuzzleBoardWidget(
+                                board: widget.board,
+                                language: _language,
+                                filledTileIds: _boardProgress.filledTileIds,
+                                selectedTileId: _selectedTileId,
+                                completedTileId: _completedTileId,
+                                onTileTap: (tile) {
+                                  setState(() {
+                                    _selectedTileId = tile.id;
+                                  });
+                                },
+                                localizedNameForTile: (tile) =>
+                                    widget.generator.localizedElementName(
+                                      tile.element,
+                                      _language,
+                                    ),
+                              ),
+                              if (_isComplete) ...[
+                                const SizedBox(height: 18),
+                                _buildCompleteBanner(),
+                              ] else ...[
+                                const SizedBox(height: 18),
+                                _buildSelectionPanel(),
+                              ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    _buildHeader(),
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          PeriodicPuzzleBoardWidget(
-                            board: widget.board,
-                            language: _language,
-                            filledTileIds: _boardProgress.filledTileIds,
-                            selectedTileId: _selectedTileId,
-                            completedTileId: _completedTileId,
-                            onTileTap: (tile) {
-                              setState(() {
-                                _selectedTileId = tile.id;
-                              });
-                            },
-                            localizedNameForTile: (tile) => widget.generator
-                                .localizedElementName(tile.element, _language),
-                          ),
-                          if (_isComplete) ...[
-                            const SizedBox(height: 18),
-                            _buildCompleteBanner(),
-                          ] else ...[
-                            const SizedBox(height: 18),
-                            _buildSelectionPanel(),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),
@@ -285,7 +337,10 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
+              Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   FilledButton.tonalIcon(
                     onPressed: _boardProgress.hintsRemaining > 0
@@ -294,7 +349,6 @@ class _PeriodicPuzzleGamePageState extends State<PeriodicPuzzleGamePage> {
                     icon: const Icon(Icons.lightbulb_outline),
                     label: Text(_strings.useHintLabel),
                   ),
-                  const SizedBox(width: 12),
                   Text(
                     _strings.hintsRemainingText(_boardProgress.hintsRemaining),
                     style: const TextStyle(

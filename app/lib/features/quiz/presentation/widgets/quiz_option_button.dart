@@ -6,6 +6,8 @@ import 'package:app/features/quiz/models/quiz_language.dart';
 import 'package:app/features/quiz/models/quiz_question.dart';
 import 'package:app/features/quiz/presentation/widgets/quiz_element_card_style.dart';
 
+enum QuizOptionButtonDensity { regular, compact }
+
 class QuizOptionButton extends StatelessWidget {
   const QuizOptionButton({
     super.key,
@@ -18,6 +20,7 @@ class QuizOptionButton extends StatelessWidget {
     this.isCorrect = false,
     this.isIncorrect = false,
     this.isDisabled = false,
+    this.density = QuizOptionButtonDensity.regular,
   });
 
   final QuizAnswerOption option;
@@ -29,43 +32,54 @@ class QuizOptionButton extends StatelessWidget {
   final bool isCorrect;
   final bool isIncorrect;
   final bool isDisabled;
+  final QuizOptionButtonDensity density;
 
   @override
   Widget build(BuildContext context) {
     final style = quizElementCardStyleForCategory(option.categoryKey);
     final label = option.labelFor(language);
-    final card = _AnimatedShake(
-      active: isIncorrect,
-      child: AnimatedScale(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutBack,
-        scale: isCorrect ? 1.03 : (isSelected ? 1.015 : 1),
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 180),
-          opacity: isDisabled && !isSelected && !isCorrect && !isIncorrect
-              ? 0.76
-              : 1,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: _gradientForState(style),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: _borderColorForState(style),
-                width: isSelected || isCorrect || isIncorrect ? 2.4 : 1.8,
+    final card = LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            density == QuizOptionButtonDensity.compact ||
+            constraints.maxWidth < 250;
+        final radius = compact ? 22.0 : 28.0;
+
+        return _AnimatedShake(
+          active: isIncorrect,
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutBack,
+            scale: isCorrect ? 1.03 : (isSelected ? 1.015 : 1),
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 180),
+              opacity: isDisabled && !isSelected && !isCorrect && !isIncorrect
+                  ? 0.76
+                  : 1,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                padding: EdgeInsets.all(compact ? 14 : 18),
+                decoration: BoxDecoration(
+                  gradient: _gradientForState(style),
+                  borderRadius: BorderRadius.circular(radius),
+                  border: Border.all(
+                    color: _borderColorForState(style),
+                    width: isSelected || isCorrect || isIncorrect ? 2.4 : 1.8,
+                  ),
+                  boxShadow: _shadowsForState(style),
+                ),
+                child: _buildCardBody(
+                  label: label,
+                  style: style,
+                  statusColor: _accentColorForState(style),
+                  compact: compact,
+                ),
               ),
-              boxShadow: _shadowsForState(style),
-            ),
-            child: _buildCardBody(
-              label: label,
-              style: style,
-              statusColor: _accentColorForState(style),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
 
     return Material(
@@ -168,6 +182,7 @@ class QuizOptionButton extends StatelessWidget {
     required String label,
     required QuizElementCardStyle style,
     required Color statusColor,
+    required bool compact,
   }) {
     if (questionType == QuizQuestionType.symbol) {
       return Column(
@@ -175,21 +190,25 @@ class QuizOptionButton extends StatelessWidget {
         children: [
           Row(
             children: [
-              _PrefixBadge(prefix: prefix, foregroundColor: statusColor),
+              _PrefixBadge(
+                prefix: prefix,
+                foregroundColor: statusColor,
+                compact: compact,
+              ),
               const Spacer(),
-              Icon(_statusIcon, color: _statusColor, size: 24),
+              Icon(_statusIcon, color: _statusColor, size: compact ? 20 : 24),
             ],
           ),
-          const SizedBox(height: 18),
+          SizedBox(height: compact ? 8 : 18),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: EdgeInsets.symmetric(vertical: compact ? 4 : 12),
             child: Center(
               child: Text(
                 label,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: statusColor,
-                  fontSize: 40,
+                  fontSize: compact ? 24 : 40,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 1.2,
                 ),
@@ -199,7 +218,10 @@ class QuizOptionButton extends StatelessWidget {
           Align(
             alignment: Alignment.center,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 8 : 12,
+                vertical: compact ? 4 : 6,
+              ),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.7),
                 borderRadius: BorderRadius.circular(999),
@@ -209,6 +231,7 @@ class QuizOptionButton extends StatelessWidget {
                 style: TextStyle(
                   color: statusColor,
                   fontWeight: FontWeight.w800,
+                  fontSize: compact ? 11 : null,
                 ),
               ),
             ),
@@ -229,64 +252,71 @@ class QuizOptionButton extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _PrefixBadge(prefix: prefix, foregroundColor: statusColor),
+            _PrefixBadge(
+              prefix: prefix,
+              foregroundColor: statusColor,
+              compact: compact,
+            ),
             const Spacer(),
             if (showAtomicNumber && option.atomicNumber != null)
               _FloatingBadge(
                 text: '${option.atomicNumber}',
                 foregroundColor: statusColor,
+                compact: compact,
               ),
             if (showAtomicNumber && option.atomicNumber != null)
               const SizedBox(width: 8),
-            Icon(_statusIcon, color: _statusColor, size: 24),
+            Icon(_statusIcon, color: _statusColor, size: compact ? 20 : 24),
           ],
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: compact ? 10 : 16),
         if (showSymbol && option.elementSymbol != null)
           Container(
-            width: 68,
-            height: 68,
+            width: compact ? 48 : 68,
+            height: compact ? 48 : 68,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.78),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(compact ? 14 : 20),
               border: Border.all(color: statusColor.withValues(alpha: 0.16)),
             ),
             child: Text(
               option.elementSymbol!,
               style: TextStyle(
                 color: statusColor,
-                fontSize: 28,
+                fontSize: compact ? 20 : 28,
                 fontWeight: FontWeight.w900,
               ),
             ),
           ),
         if (showSymbol && option.elementSymbol != null)
-          const SizedBox(height: 14),
+          SizedBox(height: compact ? 8 : 14),
         Text(
           label,
           style: TextStyle(
             color: statusColor,
-            fontSize: 22,
+            fontSize: compact ? 16 : 22,
             fontWeight: FontWeight.w900,
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: compact ? 8 : 12),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: compact ? 6 : 8,
+          runSpacing: compact ? 6 : 8,
           children: [
             if (showCategory && option.localizedCategory(language) != null)
               _MetadataChip(
                 text: option.localizedCategory(language)!,
                 foregroundColor: style.foregroundColor,
                 backgroundColor: style.badgeColor,
+                compact: compact,
               ),
             if (showSymbol && option.elementSymbol != null)
               _MetadataChip(
                 text: option.elementSymbol!,
                 foregroundColor: style.foregroundColor,
                 backgroundColor: style.badgeColor,
+                compact: compact,
               ),
             if (showAtomicNumber && option.atomicNumber != null)
               _MetadataChip(
@@ -294,6 +324,7 @@ class QuizOptionButton extends StatelessWidget {
                     '${language == QuizLanguage.spanish ? 'Atómico' : 'Atomic'} ${option.atomicNumber}',
                 foregroundColor: style.foregroundColor,
                 backgroundColor: style.badgeColor,
+                compact: compact,
               ),
           ],
         ),
@@ -350,16 +381,21 @@ class _AnimatedShake extends StatelessWidget {
 }
 
 class _PrefixBadge extends StatelessWidget {
-  const _PrefixBadge({required this.prefix, required this.foregroundColor});
+  const _PrefixBadge({
+    required this.prefix,
+    required this.foregroundColor,
+    required this.compact,
+  });
 
   final String prefix;
   final Color foregroundColor;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 36,
-      height: 36,
+      width: compact ? 30 : 36,
+      height: compact ? 30 : 36,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.78),
@@ -367,22 +403,34 @@ class _PrefixBadge extends StatelessWidget {
       ),
       child: Text(
         prefix,
-        style: TextStyle(color: foregroundColor, fontWeight: FontWeight.w900),
+        style: TextStyle(
+          color: foregroundColor,
+          fontWeight: FontWeight.w900,
+          fontSize: compact ? 12 : null,
+        ),
       ),
     );
   }
 }
 
 class _FloatingBadge extends StatelessWidget {
-  const _FloatingBadge({required this.text, required this.foregroundColor});
+  const _FloatingBadge({
+    required this.text,
+    required this.foregroundColor,
+    required this.compact,
+  });
 
   final String text;
   final Color foregroundColor;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 4 : 6,
+      ),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(999),
@@ -392,7 +440,7 @@ class _FloatingBadge extends StatelessWidget {
         style: TextStyle(
           color: foregroundColor,
           fontWeight: FontWeight.w900,
-          fontSize: 12,
+          fontSize: compact ? 11 : 12,
         ),
       ),
     );
@@ -404,16 +452,21 @@ class _MetadataChip extends StatelessWidget {
     required this.text,
     required this.foregroundColor,
     required this.backgroundColor,
+    required this.compact,
   });
 
   final String text;
   final Color foregroundColor;
   final Color backgroundColor;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 5 : 6,
+      ),
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(999),
@@ -423,7 +476,7 @@ class _MetadataChip extends StatelessWidget {
         style: TextStyle(
           color: foregroundColor,
           fontWeight: FontWeight.w800,
-          fontSize: 12,
+          fontSize: compact ? 11 : 12,
         ),
       ),
     );
