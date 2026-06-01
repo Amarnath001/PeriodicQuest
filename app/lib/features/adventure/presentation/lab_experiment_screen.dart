@@ -31,6 +31,7 @@ class LabExperimentScreen extends StatefulWidget {
 class _LabExperimentScreenState extends State<LabExperimentScreen>
     with TickerProviderStateMixin {
   final _audio = ElementAudioService.instance;
+  bool _showSpanish = false;
 
   ChemicalElement? _slotA;
   ChemicalElement? _slotB;
@@ -152,10 +153,7 @@ class _LabExperimentScreenState extends State<LabExperimentScreen>
       if (!mounted) return;
       setState(() => _showResult = true);
       _resultCtrl.forward(from: 0);
-      await _audio.speakText(
-        text: 'You created ${reaction.compound}! ${reaction.fact}',
-        languageCode: 'en-US',
-      );
+      await _speakReaction(reaction);
     } else {
       _shakeCtrl.forward(from: 0);
       _noReactionCtrl.forward(from: 0);
@@ -164,6 +162,16 @@ class _LabExperimentScreenState extends State<LabExperimentScreen>
       if (!mounted) return;
       await _noReactionCtrl.reverse();
     }
+  }
+
+  Future<void> _speakReaction(LabReaction reaction) async {
+    final text = _showSpanish
+        ? 'Creaste ${reaction.compound}. Dato curioso: ${reaction.fact}'
+        : 'You created ${reaction.compound}. ${reaction.fact}';
+    await _audio.speakText(
+      text: text,
+      languageCode: _showSpanish ? 'es-ES' : 'en-US',
+    );
   }
 
   // ── Build ────────────────────────────────────────────────────────────────────
@@ -620,11 +628,19 @@ class _LabExperimentScreenState extends State<LabExperimentScreen>
                   Expanded(
                     child: _LabOutlineBtn(
                       icon: Icons.volume_up_rounded,
-                      label: 'Speak',
-                      onTap: () => _audio.speakText(
-                        text: '${r.compound}. ${r.fact}',
-                        languageCode: 'en-US',
-                      ),
+                      label: _showSpanish ? 'Reproducir' : 'Speak',
+                      onTap: () => _speakReaction(r),
+                    ),
+                  ),
+                  SizedBox(width: w * 0.020),
+                  Expanded(
+                    child: _LabOutlineBtn(
+                      icon: Icons.translate_rounded,
+                      label: _showSpanish ? 'English' : 'Español',
+                      onTap: () {
+                        setState(() => _showSpanish = !_showSpanish);
+                        _speakReaction(r);
+                      },
                     ),
                   ),
                   SizedBox(width: w * 0.030),

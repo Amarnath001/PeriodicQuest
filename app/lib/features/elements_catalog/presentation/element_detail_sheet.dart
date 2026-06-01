@@ -24,11 +24,20 @@ class _ElementDetailSheetState extends State<ElementDetailSheet> {
   final _audio = ElementAudioService.instance;
   bool _showSpanish = false;
 
+  Future<void> _speakCurrentElement() async {
+    final es = kElementTranslationsEs[widget.elem.z];
+    final text = _showSpanish
+        ? '${es?.name ?? widget.elem.name}. ${es?.fact ?? widget.elem.fact}'
+        : '${widget.elem.name}. ${widget.elem.fact}';
+    final languageCode = _showSpanish ? 'es-ES' : 'en-US';
+    await _audio.speakText(text: text, languageCode: languageCode);
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _audio.speakElement(widget.elem);
+      if (mounted) _speakCurrentElement();
     });
   }
 
@@ -176,16 +185,19 @@ class _ElementDetailSheetState extends State<ElementDetailSheet> {
                 children: [
                   Expanded(
                     child: _AudioReplayButton(
-                      elem: widget.elem,
                       audio: _audio,
                       dw: dw,
+                      showSpanish: _showSpanish,
+                      onReplay: _speakCurrentElement,
                     ),
                   ),
                   SizedBox(width: dw * 0.026),
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () =>
-                          setState(() => _showSpanish = !_showSpanish),
+                      onPressed: () {
+                        setState(() => _showSpanish = !_showSpanish);
+                        _speakCurrentElement();
+                      },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _showSpanish
                             ? const Color(0xFF7A4A00)
@@ -261,14 +273,16 @@ class _ElementDetailSheetState extends State<ElementDetailSheet> {
 // ─── Audio replay button ──────────────────────────────────────────────────────
 
 class _AudioReplayButton extends StatelessWidget {
-  final ChemicalElement elem;
   final ElementAudioService audio;
   final double dw;
+  final bool showSpanish;
+  final Future<void> Function() onReplay;
 
   const _AudioReplayButton({
-    required this.elem,
     required this.audio,
     required this.dw,
+    required this.showSpanish,
+    required this.onReplay,
   });
 
   @override
@@ -277,7 +291,7 @@ class _AudioReplayButton extends StatelessWidget {
       valueListenable: audio.isPlaying,
       builder: (context, playing, _) {
         return OutlinedButton(
-          onPressed: playing ? null : () => audio.speakElement(elem),
+          onPressed: playing ? null : onReplay,
           style: OutlinedButton.styleFrom(
             foregroundColor: playing
                 ? const Color(0xFF3A7A5A)
@@ -299,7 +313,9 @@ class _AudioReplayButton extends StatelessWidget {
               if (playing) _PulsingDot() else const Text('🔊'),
               SizedBox(width: 4.w),
               Text(
-                playing ? 'Playing…' : 'Play Audio',
+                playing
+                    ? (showSpanish ? 'Reproduciendo…' : 'Playing…')
+                    : (showSpanish ? 'Reproducir audio' : 'Play Audio'),
                 style: TextStyle(fontSize: math.min(12.0, dw * 0.030)),
               ),
             ],
